@@ -167,4 +167,7 @@ def find_similar_homes(
 
     ranked = listings_df.copy()
     ranked["match_pct"] = match_scores
+    ranked["price_per_sqft_pkr"] = (
+        ranked["price_crore"] * 10_000_000 / ranked["sqft"]
+    )
     return ranked.sort_values("match_pct", ascending=False, kind="stable").head(top_n)

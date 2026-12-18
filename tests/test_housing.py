@@ -3,6 +3,7 @@
 import sys
 from pathlib import Path
 import pandas as pd
+import pytest
 
 APP_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP_DIR))
@@ -71,3 +72,5 @@ def test_similar_homes_matcher(tmp_path: Path) -> None:
     assert len(matches) == 3
     assert set(matches["listing_id"].head(2)) == {"H108", "H109"}
     assert matches["match_pct"].iloc[0] >= 95.0
+    h108 = matches.set_index("listing_id").loc["H108"]
+    assert h108["price_per_sqft_pkr"] == pytest.approx(3.9 * 10_000_000 / 1750)
