@@ -1,0 +1,31 @@
+"""Automated pytest verification for the Karachi Housing Finder take-home exercise."""
+
+import sys
+from pathlib import Path
+import pandas as pd
+
+APP_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(APP_DIR))
+
+from housing_service import run_housing_etl
+
+RAW_DIR = APP_DIR / "data" / "raw"
+
+
+def test_etl_cleans_and_is_repeatable(tmp_path: Path) -> None:
+    areas_df = pd.read_csv(RAW_DIR / "areas.csv")
+    raw_listings_df = pd.read_csv(RAW_DIR / "listings_raw.csv")
+    db_path = tmp_path / "karachi_housing.db"
+
+    # Run twice to confirm repeatability (idempotency)
+    clean1, report1 = run_housing_etl(areas_df, raw_listings_df, db_path)
+    clean2, report2 = run_housing_etl(areas_df, raw_listings_df, db_path)
+
+    assert len(clean1) == 20
+    assert len(clean2) == 20
+    assert report1["duplicates_removed"] == 1
+    assert report1["negative_prices_dropped"] == 1
+    assert report1["outlier_prices_dropped"] == 1
+    assert report1["missing_year_built_kept"] == 4
+    assert report1 == report2
+    assert (tmp_path / "quality_report.json").exists()
