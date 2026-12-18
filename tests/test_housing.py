@@ -7,7 +7,12 @@ import pandas as pd
 APP_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP_DIR))
 
-from housing_service import run_housing_etl
+from housing_service import (
+    query_all_listings,
+    query_area_summary,
+    query_empty_areas,
+    run_housing_etl,
+)
 
 RAW_DIR = APP_DIR / "data" / "raw"
 
@@ -29,3 +34,19 @@ def test_etl_cleans_and_is_repeatable(tmp_path: Path) -> None:
     assert report1["missing_year_built_kept"] == 4
     assert report1 == report2
     assert (tmp_path / "quality_report.json").exists()
+
+
+def test_sql_joins_and_having(tmp_path: Path) -> None:
+    areas_df = pd.read_csv(RAW_DIR / "areas.csv")
+    raw_listings_df = pd.read_csv(RAW_DIR / "listings_raw.csv")
+    db_path = tmp_path / "karachi_housing.db"
+    run_housing_etl(areas_df, raw_listings_df, db_path)
+
+    all_listings = query_all_listings(db_path)
+    assert len(all_listings) == 20
+
+    summary = query_area_summary(db_path, min_listings=4)
+    assert len(summary) == 5
+
+    empty_areas = query_empty_areas(db_path)
+    assert empty_areas["area_name"].tolist() == ["Bahria Town"]
