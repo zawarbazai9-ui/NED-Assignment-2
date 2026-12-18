@@ -8,6 +8,7 @@ APP_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP_DIR))
 
 from housing_service import (
+    find_similar_homes,
     query_all_listings,
     query_area_summary,
     query_empty_areas,
@@ -50,3 +51,23 @@ def test_sql_joins_and_having(tmp_path: Path) -> None:
 
     empty_areas = query_empty_areas(db_path)
     assert empty_areas["area_name"].tolist() == ["Bahria Town"]
+
+
+def test_similar_homes_matcher(tmp_path: Path) -> None:
+    areas_df = pd.read_csv(RAW_DIR / "areas.csv")
+    raw_listings_df = pd.read_csv(RAW_DIR / "listings_raw.csv")
+    db_path = tmp_path / "karachi_housing.db"
+    run_housing_etl(areas_df, raw_listings_df, db_path)
+
+    all_listings = query_all_listings(db_path)
+    matches = find_similar_homes(
+        all_listings,
+        target_bedrooms=3,
+        target_sqft=1800,
+        target_price_crore=3.8,
+        top_n=3,
+    )
+
+    assert len(matches) == 3
+    assert set(matches["listing_id"].head(2)) == {"H108", "H109"}
+    assert matches["match_pct"].iloc[0] >= 95.0
